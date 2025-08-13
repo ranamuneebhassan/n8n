@@ -1,0 +1,109 @@
+{
+  "name": "Confluence Cleanup Report",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": [
+          {
+            "mode": "everyWeek",
+            "weekDay": "1",
+            "hour": 10,
+            "minute": 0
+          }
+        ]
+      },
+      "id": "1",
+      "name": "Cron Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "page",
+        "operation": "getAll",
+        "spaceId": "",
+        "returnAll": true
+      },
+      "id": "2",
+      "name": "Confluence Get Pages",
+      "type": "n8n-nodes-base.confluence",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ],
+      "credentials": {
+        "confluenceApi": "YOUR_CONFLUENCE_CREDENTIAL_NAME"
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "const oldPages = items.filter(item => {\n  const updated = new Date(item.json.version.when);\n  const daysOld = (Date.now() - updated.getTime()) / (1000 * 60 * 60 * 24);\n  return daysOld > 180;\n});\nconst report = oldPages.map(p => `\u2022 ${p.json.title} (Last updated: ${p.json.version.when})`).join('\\n');\nreturn [{ json: { text: `*Confluence Cleanup Report*\\nPages older than 180 days:\\n${report || 'None'}` } }];"
+      },
+      "id": "3",
+      "name": "Filter Old Pages",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        750,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "#documentation-alerts",
+        "text": "={{$json[\"text\"]}}"
+      },
+      "id": "4",
+      "name": "Slack Send Report",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        300
+      ],
+      "credentials": {
+        "slackApi": "YOUR_SLACK_CREDENTIAL_NAME"
+      }
+    }
+  ],
+  "connections": {
+    "Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Confluence Get Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Confluence Get Pages": {
+      "main": [
+        [
+          {
+            "node": "Filter Old Pages",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Filter Old Pages": {
+      "main": [
+        [
+          {
+            "node": "Slack Send Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "name": "Jira to Slack Weekly Digest",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": [
+          {
+            "mode": "everyWeek",
+            "weekDay": "1",
+            "hour": 9,
+            "minute": 0
+          }
+        ]
+      },
+      "id": "1",
+      "name": "Cron Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        250,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "resource": "issue",
+        "operation": "getAll",
+        "jql": "updated >= -7d ORDER BY updated DESC",
+        "additionalFields": {
+          "fields": "summary,status,labels,assignee"
+        }
+      },
+      "id": "2",
+      "name": "Jira Search Issues",
+      "type": "n8n-nodes-base.jira",
+      "typeVersion": 1,
+      "position": [
+        500,
+        300
+      ],
+      "credentials": {
+        "jiraApi": "YOUR_JIRA_CREDENTIAL_NAME"
+      }
+    },
+    {
+      "parameters": {
+        "functionCode": "const issues = items.map(item => {\n  const i = item.json;\n  return `\u2022 [${i.key}] ${i.fields.summary} \u2014 *${i.fields.status.name}* (Assignee: ${i.fields.assignee?.displayName || 'Unassigned'}) Labels: ${i.fields.labels?.join(', ') || 'None'}`;\n});\nreturn [{ json: { text: `*Weekly Jira Digest*\\n\\n${issues.join('\\n')}` } }];"
+      },
+      "id": "3",
+      "name": "Format Digest",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        750,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "#product-updates",
+        "text": "={{$json[\"text\"]}}"
+      },
+      "id": "4",
+      "name": "Slack Post Digest",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 1,
+      "position": [
+        1000,
+        300
+      ],
+      "credentials": {
+        "slackApi": "YOUR_SLACK_CREDENTIAL_NAME"
+      }
+    }
+  ],
+  "connections": {
+    "Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Jira Search Issues",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Jira Search Issues": {
+      "main": [
+        [
+          {
+            "node": "Format Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Digest": {
+      "main": [
+        [
+          {
+            "node": "Slack Post Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
